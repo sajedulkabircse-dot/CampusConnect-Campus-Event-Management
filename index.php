@@ -1,17 +1,13 @@
 <?php
-require_once 'includes/functions.php';
-$page_title = 'Campus Events | CampusConnect';
-$events = db()->query("SELECT e.*, (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='active') AS registered FROM events e WHERE e.event_date >= CURDATE() ORDER BY e.event_date, e.event_time")->fetchAll();
-require 'includes/header.php';
+require_once '../includes/functions.php'; require_admin();
+if($_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();$action=$_POST['action']??'';
+ if($action==='delete'){ $id=(int)($_POST['id']??0);$d=db()->prepare("DELETE FROM events WHERE id=?");$d->execute([$id]);flash('success','Event deleted.');redirect('index.php');}
+}
+$events=db()->query("SELECT e.*,(SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='active') registered FROM events e ORDER BY e.event_date DESC")->fetchAll();
+$asset_prefix='../';$home_prefix='../';$page_title='Admin dashboard';require '../includes/header.php';
 ?>
-<section class="hero"><div><p class="eyebrow">UNIVERSITY LIFE, CONNECTED</p><h1>Find your next<br><span>campus experience.</span></h1><p>Discover workshops, seminars, competitions and student activities in one place.</p><a class="btn" href="#events">Explore events</a></div><div class="hero-mark">CC<span>+</span></div></section>
-<section id="events"><div class="section-head"><div><p class="eyebrow">WHAT'S HAPPENING</p><h2>Upcoming events</h2></div><span class="muted"><?= count($events) ?> event(s)</span></div>
-<?php if (!$events): ?><div class="empty"><h3>No upcoming events yet</h3><p>Please check again later.</p></div><?php else: ?>
-<div class="event-grid">
-<?php foreach ($events as $event): $remaining=max(0,(int)$event['capacity']-(int)$event['registered']); ?>
-<article class="event-card"><div class="date-tile"><strong><?= e(date('d', strtotime($event['event_date']))) ?></strong><span><?= e(date('M', strtotime($event['event_date']))) ?></span></div>
-<div class="event-content"><span class="tag"><?= e($event['category']) ?></span><h3><?= e($event['title']) ?></h3><p><?= e($event['description']) ?></p>
-<div class="event-meta"><span>◷ <?= e(date('g:i A', strtotime($event['event_time']))) ?></span><span>⌖ <?= e($event['venue']) ?></span><span><?= $remaining ?> seats left</span></div>
-<a class="btn btn-small" href="register.php?id=<?= (int)$event['id'] ?>" <?= $remaining===0?'aria-disabled="true"':'' ?>><?= $remaining===0?'Full':'Register now' ?></a></div></article>
-<?php endforeach; ?></div><?php endif; ?></section>
-<?php require 'includes/footer.php'; ?>
+<div class="dashboard-head"><div><p class="eyebrow">CONTROL PANEL</p><h1>Event dashboard</h1><p class="muted">Signed in as <?= e($_SESSION['admin_name']) ?></p></div><a class="btn" href="event_form.php">+ Add event</a></div>
+<div class="table-wrap"><table><thead><tr><th>Event</th><th>Date</th><th>Registrations</th><th>Actions</th></tr></thead><tbody>
+<?php foreach($events as $ev): ?><tr><td><strong><?= e($ev['title']) ?></strong><small><?= e($ev['category']) ?></small></td><td><?= e($ev['event_date']) ?></td><td><?= (int)$ev['registered'] ?> / <?= (int)$ev['capacity'] ?></td><td class="actions"><a href="event_form.php?id=<?= (int)$ev['id'] ?>">Edit</a><form method="post" onsubmit="return confirm('Delete this event and its registrations?')"><input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$ev['id'] ?>"><button class="link-danger">Delete</button></form></td></tr><?php endforeach; ?>
+</tbody></table></div>
+<?php require '../includes/footer.php'; ?>
